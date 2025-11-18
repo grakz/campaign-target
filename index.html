@@ -54,6 +54,32 @@
             }
           ],
           credit: 'Backdrop: Forma Studio',
+          next: 'signal-video'
+        },
+        {
+          id: 'signal-video',
+          background: { color: '#010103' },
+          textColor: '#f4fff9',
+          video: {
+            mode: 'background',
+            src: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
+            loop: true
+          },
+          blocks: [
+            {
+              type: 'text',
+              size: 'medium',
+              text: 'The feed is never still. Set footage behind the words to keep every panel breathing.',
+              color: '#e8fce8'
+            },
+            {
+              type: 'text',
+              size: 'small',
+              text: 'Background clips auto-loop without touching the timer, so narration stays in control.',
+              color: '#c5fdd3'
+            }
+          ],
+          credit: 'Video: CC0 archive',
           next: 'persona'
         },
         {
@@ -116,7 +142,7 @@
             { type: 'text', size: 'big', text: 'Green wallets double down when shelves go empty.' },
             { type: 'text', size: 'small', text: 'We trigger scarcity with a four-city echo chamber that no regulator has traced.' }
           ],
-          next: 'finale'
+          next: 'signal-reel'
         },
         {
           id: 'path-focus',
@@ -126,6 +152,17 @@
             { type: 'text', size: 'big', text: 'Nocturnal spenders want a secret handshake.' },
             { type: 'text', size: 'small', text: 'We gate the drop behind a single dark post. Only the worthy tap in.' }
           ],
+          next: 'signal-reel'
+        },
+        {
+          id: 'signal-reel',
+          background: { color: '#000000' },
+          video: {
+            mode: 'full',
+            src: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/river.mp4',
+            poster: 'assets/images/aurora-gradient.svg'
+          },
+          credit: 'Footage: OCA Observatory',
           next: 'finale'
         },
         {

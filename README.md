@@ -39,6 +39,9 @@ Panels are described through `window.campaignPanels`, an ordered array of object
 | `autoplay` | Boolean (default true). Disable for interactions/final states. |
 | `timerSeconds` | Optional manual override for timer duration. |
 | `type: 'final'` | Adds the reveal screen with `logo`, `buttonLabel`, `formNote`, and optional `formMessage`. |
+| `video` | Optional `{ mode, src, loop, poster }`. Use `mode: 'background'` for looping, muted ambient clips that sit behind copy without affecting the timer. Use `mode: 'full'` for fullscreen autoplay video panels – they hide other blocks, expose a speaker toggle to unmute audio, sync the timer to the clip duration, and advance automatically once playback ends. |
+
+Background videos always autoplay muted and either loop (default) or freeze on the last frame when `loop: false`. Full-bleed videos ignore `autoplay: false` (they always drive the timer themselves) and never play audio until the viewer taps the speaker control. If a full-frame clip has no `loop` flag, it plays once and triggers the next panel when finished.
 
 The player automatically computes timer durations from visible copy, animates the green bar, and jumps to the next panel once the timer runs out (unless autoplay is disabled).
 
