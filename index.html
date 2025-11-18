@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Signal Whisper - Campaign Panels</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="assets/css/styles.css" />
+  </head>
+  <body>
+    <main class="campaign-app">
+      <div class="panel-shell">
+        <div class="panel-stage" aria-live="polite"></div>
+        <div class="panel-navigation">
+          <button class="nav-button" data-nav="prev" aria-label="Go back" disabled>&larr;</button>
+          <button class="nav-button" data-nav="next" aria-label="Skip ahead">&rarr;</button>
+        </div>
+        <div class="panel-timer" role="timer" aria-live="off">
+          <div class="bar"></div>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      window.campaignPanels = [
+        {
+          id: 'start',
+          background: { color: '#ffffff' },
+          textColor: '#050505',
+          blocks: [
+            { type: 'text', size: 'big', text: 'Read this before anyone else does.' },
+            { type: 'text', size: 'small', text: 'Swipe? No. We will move for you.' }
+          ],
+          next: 'pulse'
+        },
+        {
+          id: 'pulse',
+          background: { image: 'assets/images/aurora-gradient.svg', color: '#0c1820' },
+          textColor: '#f6fff8',
+          blocks: [
+            {
+              type: 'text',
+              size: 'big',
+              text: 'Every 18 seconds the market mood swings.',
+              font: 'serif'
+            },
+            {
+              type: 'text',
+              size: 'medium',
+              text: 'We built a pulse on the underground chatter to spot appetite spikes before anyone else.',
+              color: '#f0ffee'
+            }
+          ],
+          credit: 'Backdrop: Forma Studio',
+          next: 'persona'
+        },
+        {
+          id: 'persona',
+          background: { color: '#fefefe' },
+          blocks: [
+            {
+              type: 'text',
+              size: 'medium',
+              text: 'Meet Mara. She clicks only when you speak in whispers.',
+              color: '#151515'
+            },
+            {
+              type: 'media',
+              src: 'assets/images/profile-shadow.svg',
+              alt: 'Shadowed portrait',
+              credit: 'Render: Vault 42'
+            },
+            {
+              type: 'text',
+              size: 'small',
+              text: 'Her network spills secrets between midnight and two. We follow every slip.',
+              color: '#101010'
+            }
+          ],
+          next: 'evidence'
+        },
+        {
+          id: 'evidence',
+          background: { color: '#101314' },
+          textColor: '#f8f8f8',
+          blocks: [
+            { type: 'text', size: 'big', text: 'Proof beats promises.', font: 'mono', color: '#8ef07b' },
+            { type: 'text', size: 'medium', text: 'Last covert drop: +142% craving in 48 hours.' },
+            { type: 'chart', src: 'assets/images/chart-signal.svg', credit: 'Chart: Northbound' }
+          ],
+          next: 'question'
+        },
+        {
+          id: 'question',
+          background: { color: '#f6f6f1' },
+          blocks: [
+            { type: 'text', size: 'medium', text: 'Choose how deep you want to listen.' }
+          ],
+          question: {
+            prompt: 'What signal do you chase?',
+            options: [
+              { label: 'Greens rising quietly', next: 'path-green' },
+              { label: 'Hungry night owls', next: 'path-focus' },
+              { label: 'Show me both risks', next: 'path-focus' }
+            ]
+          },
+          autoplay: false
+        },
+        {
+          id: 'path-green',
+          background: { color: '#ecfff2' },
+          textColor: '#123c29',
+          blocks: [
+            { type: 'text', size: 'big', text: 'Green wallets double down when shelves go empty.' },
+            { type: 'text', size: 'small', text: 'We trigger scarcity with a four-city echo chamber that no regulator has traced.' }
+          ],
+          next: 'finale'
+        },
+        {
+          id: 'path-focus',
+          background: { color: '#fff6f0' },
+          textColor: '#2d1609',
+          blocks: [
+            { type: 'text', size: 'big', text: 'Nocturnal spenders want a secret handshake.' },
+            { type: 'text', size: 'small', text: 'We gate the drop behind a single dark post. Only the worthy tap in.' }
+          ],
+          next: 'finale'
+        },
+        {
+          id: 'finale',
+          type: 'final',
+          autoplay: false,
+          background: { color: '#ffffff' },
+          blocks: [
+            { type: 'text', size: 'big', text: 'Now you know whose whisper it was.' },
+            { type: 'text', size: 'small', text: 'Leave your trace if you crave the full playbook.' }
+          ],
+          logo: 'assets/images/true-north-logo.svg',
+          logoAlt: 'True North Assembly',
+          buttonLabel: 'Hungry for more?',
+          formNote: 'Subscribe for weekly tactics and a chance to win a shadow-city immersion.',
+          formMessage: 'Stay sharp. Expect a welcome drop soon.'
+        }
+      ];
+    </script>
+    <script src="assets/js/app.js" defer></script>
+  </body>
+</html>

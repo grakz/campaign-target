@@ -1,0 +1,8 @@
+<svg width="960" height="540" viewBox="0 0 960 540" xmlns="http://www.w3.org/2000/svg">
+  <rect width="960" height="540" rx="32" fill="#05060b" />
+  <g transform="translate(60,40)">
+    <polyline fill="none" stroke="#3af991" stroke-width="6" stroke-linecap="round" points="0,260 80,200 160,220 240,140 320,220 400,60 480,160 560,120 640,190 720,100 800,80" />
+    <polyline fill="none" stroke="#38b5ff" stroke-width="6" stroke-linecap="round" opacity="0.7" points="0,320 80,300 160,260 240,280 320,200 400,220 480,140 560,200 640,150 720,210 800,130" />
+    <text x="10" y="400" fill="#ffffff" opacity="0.7" font-family="Inter" font-size="20">Signal uplift vs. last launch</text>
+  </g>
+</svg>
