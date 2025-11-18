@@ -63,6 +63,12 @@ class CampaignPlayer {
     }
     panelElement.classList.add('active-view');
 
+    if (panel.video?.mode === 'full') {
+      this.setTimerVisible(false);
+      this.initFullVideoTimer(panelElement, panel);
+      return;
+    }
+
     if (panel.autoplay === false) {
       this.setTimerVisible(false);
       return;
@@ -90,9 +96,24 @@ class CampaignPlayer {
       element.style.background = '#fff';
     }
 
+    if (panel.video?.mode === 'full') {
+      element.classList.add('panel-full-video');
+      this.buildFullVideoPanel(element, panel);
+      return element;
+    }
+
     const wrapper = document.createElement('div');
     wrapper.className = `panel-content ${panel.fullBleed ? 'full-bleed' : ''}`;
     element.appendChild(wrapper);
+
+    if (panel.video?.mode === 'background') {
+      element.classList.add('panel-with-video-bg');
+      const videoWrap = document.createElement('div');
+      videoWrap.className = 'panel-video panel-video-bg';
+      const videoEl = this.createVideoElement(panel.video, { loopDefault: true });
+      videoWrap.appendChild(videoEl);
+      element.insertBefore(videoWrap, element.firstChild);
+    }
 
     if (panel.credit) {
       const creditEl = document.createElement('div');
@@ -193,6 +214,64 @@ class CampaignPlayer {
     return element;
   }
 
+  buildFullVideoPanel(element, panel) {
+    const videoWrap = document.createElement('div');
+    videoWrap.className = 'panel-video panel-video-full';
+    const videoEl = this.createVideoElement(panel.video, { loopDefault: false });
+    videoWrap.appendChild(videoEl);
+    element.appendChild(videoWrap);
+
+    if (panel.credit) {
+      const creditEl = document.createElement('div');
+      creditEl.className = 'panel-credits';
+      creditEl.textContent = panel.credit;
+      element.appendChild(creditEl);
+    }
+
+    const audioToggle = this.createAudioToggle(videoEl);
+    element.appendChild(audioToggle);
+  }
+
+  createVideoElement(config = {}, { loopDefault = false } = {}) {
+    const video = document.createElement('video');
+    video.src = config.src;
+    video.autoplay = true;
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    video.setAttribute('playsinline', '');
+    video.setAttribute('muted', '');
+    video.setAttribute('autoplay', '');
+    video.loop = typeof config.loop === 'boolean' ? config.loop : loopDefault;
+    video.preload = config.preload || 'auto';
+    video.controls = false;
+    video.poster = config.poster || '';
+    video.style.objectFit = config.objectFit || 'cover';
+    if (config.backgroundColor) {
+      video.style.backgroundColor = config.backgroundColor;
+    }
+    return video;
+  }
+
+  createAudioToggle(video) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'video-audio-toggle';
+    button.textContent = '🔇';
+    button.setAttribute('aria-label', 'Unmute video audio');
+    button.setAttribute('aria-pressed', 'false');
+    button.addEventListener('click', () => {
+      video.muted = !video.muted;
+      if (!video.muted) {
+        video.play().catch(() => {});
+      }
+      button.textContent = video.muted ? '🔇' : '🔊';
+      button.setAttribute('aria-label', video.muted ? 'Unmute video audio' : 'Mute video audio');
+      button.setAttribute('aria-pressed', video.muted ? 'false' : 'true');
+    });
+    return button;
+  }
+
   computeDuration(panel) {
     if (panel.timerSeconds) return panel.timerSeconds * 1000;
     let textContent = '';
@@ -236,6 +315,36 @@ class CampaignPlayer {
     if (!this.navPrev || !this.navNext) return;
     this.navPrev.disabled = this.history.length <= 1;
     this.navNext.disabled = !this.getNextId(this.currentPanelId);
+  }
+
+  initFullVideoTimer(panelElement, panel) {
+    const video = panelElement.querySelector('video');
+    if (!video) {
+      this.setTimerVisible(false);
+      return;
+    }
+    let advanced = false;
+    const goNext = () => {
+      if (advanced) return;
+      advanced = true;
+      const nextId = this.getNextId(panel.id);
+      if (nextId) this.showPanel(nextId, { direction: 1 });
+    };
+    const startWithDuration = () => {
+      const duration = video.duration;
+      if (!duration || !Number.isFinite(duration)) {
+        this.setTimerVisible(false);
+        return;
+      }
+      this.startTimer(duration * 1000, goNext);
+    };
+    if (video.readyState >= 1 && Number.isFinite(video.duration) && video.duration > 0) {
+      startWithDuration();
+    } else {
+      video.addEventListener('loadedmetadata', startWithDuration, { once: true });
+    }
+    video.addEventListener('ended', goNext, { once: true });
+    video.play().catch(() => {});
   }
 }
 
