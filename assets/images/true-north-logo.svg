@@ -1,0 +1,5 @@
+<svg width="320" height="120" viewBox="0 0 320 120" xmlns="http://www.w3.org/2000/svg">
+  <rect width="320" height="120" rx="26" fill="#050505" />
+  <path d="M60 30l16 30H44l16-30zm0 16l-6 11h12l-6-11z" fill="#8ef07b" />
+  <text x="110" y="70" fill="#ffffff" font-size="36" font-family="Space Grotesk" letter-spacing="4">TRUE NORTH</text>
+</svg>
