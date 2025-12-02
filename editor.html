@@ -4,9 +4,6 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Campaign Panel Editor</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="assets/css/styles.css" />
   </head>
   <body>
@@ -24,7 +21,22 @@
         <div class="panel-list" id="panel-list"></div>
       </aside>
       <section class="editor-main">
-        <div id="panel-editor"></div>
+        <div class="editor-workspace">
+          <div id="panel-editor"></div>
+          <aside class="preview-pane" id="preview-pane">
+            <div class="preview-header">
+              <div>
+                <p class="eyebrow">Preview</p>
+                <strong>Live view</strong>
+              </div>
+              <div class="button-row">
+                <button class="pill" id="toggle-preview">Hide</button>
+                <button class="pill" id="refresh-preview">Refresh</button>
+              </div>
+            </div>
+            <div id="preview-body"></div>
+          </aside>
+        </div>
         <div class="export-bar">
           <div class="field-group">
             <label>Export format</label>
@@ -33,76 +45,17 @@
               <button type="button" data-mode="zip">ZIP bundle</button>
             </div>
           </div>
-          <button class="primary-btn" id="export-btn">Export experience</button>
+          <div class="export-actions">
+            <button class="pill" id="load-state-btn">Load</button>
+            <button class="pill" id="save-state-btn">Save zip</button>
+            <input type="file" id="load-state-input" accept=".json,.zip" hidden />
+            <button class="primary-btn" id="export-btn">Export experience</button>
+          </div>
           <textarea class="export-output" id="export-log" readonly placeholder="Export log will appear here..."></textarea>
         </div>
       </section>
     </div>
 
-    <script>
-      window.defaultPanels = [
-        {
-          id: 'start',
-          type: 'story',
-          background: { color: '#ffffff' },
-          blocks: [
-            { type: 'text', size: 'big', text: 'Read this before anyone else does.' },
-            { type: 'text', size: 'small', text: 'Swipe? No. We will move for you.' }
-          ],
-          next: 'pulse'
-        },
-        {
-          id: 'pulse',
-          type: 'story',
-          background: { image: 'assets/images/aurora-gradient.svg', color: '#0c1820' },
-          textColor: '#f6fff8',
-          credit: 'Backdrop: Forma Studio',
-          blocks: [
-            {
-              type: 'text',
-              size: 'big',
-              text: 'Every 18 seconds the market mood swings.',
-              font: 'serif'
-            },
-            {
-              type: 'text',
-              size: 'medium',
-              text: 'We built a pulse on the underground chatter to spot appetite spikes before anyone else.',
-              color: '#f0ffee'
-            }
-          ],
-          next: 'persona'
-        },
-        {
-          id: 'question',
-          type: 'question',
-          background: { color: '#f6f6f1' },
-          blocks: [
-            { type: 'text', size: 'medium', text: 'Choose how deep you want to listen.' }
-          ],
-          question: {
-            prompt: 'What signal do you chase?',
-            options: [
-              { label: 'Greens rising quietly', next: 'path-green' },
-              { label: 'Hungry night owls', next: 'path-focus' }
-            ]
-          },
-          autoplay: false
-        },
-        {
-          id: 'finale',
-          type: 'final',
-          background: { color: '#ffffff' },
-          blocks: [
-            { type: 'text', size: 'big', text: 'Now you know whose whisper it was.' },
-            { type: 'text', size: 'small', text: 'Leave your trace if you crave the full playbook.' }
-          ],
-          logo: 'assets/images/true-north-logo.svg',
-          buttonLabel: 'Hungry for more?',
-          formNote: 'Subscribe for weekly tactics and a chance to win a shadow-city immersion.'
-        }
-      ];
-    </script>
     <script type="module" src="assets/js/editor.js"></script>
   </body>
 </html>

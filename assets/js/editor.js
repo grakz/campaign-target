@@ -1,7 +1,12 @@
+const STORAGE_KEY = 'campaign-panels';
+const COOKIE_KEY = 'campaign-panels';
+
 const state = {
-  panels: (window.defaultPanels ? JSON.parse(JSON.stringify(window.defaultPanels)) : []),
-  selectedId: window.defaultPanels?.[0]?.id || null,
+  panels: [],
+  selectedId: null,
   exportMode: 'inline',
+  previewEnabled: true,
+  analytics: { provider: 'none', id: '' },
   baseAssets: { styles: '', player: '' }
 };
 
@@ -9,10 +14,13 @@ const textEncoder = new TextEncoder();
 
 document.addEventListener('DOMContentLoaded', async () => {
   await preloadBaseAssets();
+  hydrateFromStorage();
   bindSidebarActions();
   bindExportActions();
+  bindPreviewActions();
   renderPanelList();
   renderPanelEditor();
+  renderPreview();
 });
 
 async function preloadBaseAssets() {
@@ -33,6 +41,8 @@ function bindSidebarActions() {
       state.selectedId = panel.id;
       renderPanelList();
       renderPanelEditor();
+      persistState();
+      renderPreview();
     });
   });
 }
@@ -65,7 +75,7 @@ function createPanelTemplate(type) {
         { type: 'text', size: 'big', text: 'Final reveal headline.' },
         { type: 'text', size: 'small', text: 'Invite people to stay in touch.' }
       ],
-      logo: 'assets/images/true-north-logo.svg',
+      logo: '',
       buttonLabel: 'Hungry for more?',
       formNote: 'Subscribe to the drip.'
     };
@@ -84,11 +94,12 @@ function renderPanelList() {
   state.panels.forEach((panel, index) => {
     const card = document.createElement('div');
     card.className = `panel-card${panel.id === state.selectedId ? ' active' : ''}`;
-    card.innerHTML = `<strong>${panel.id}</strong><br/><small>${panel.type || 'story'} · #${index + 1}</small>`;
+    card.innerHTML = `<strong>${panel.id}</strong><br/><small>${panel.type || 'story'} - #${index + 1}</small>`;
     card.addEventListener('click', () => {
       state.selectedId = panel.id;
       renderPanelList();
       renderPanelEditor();
+      renderPreview();
     });
     list.appendChild(card);
   });
@@ -101,25 +112,30 @@ function getSelectedPanel() {
 function renderPanelEditor() {
   const container = document.getElementById('panel-editor');
   const panel = getSelectedPanel();
+  container.innerHTML = '';
   if (!panel) {
-    container.innerHTML = '<p>Select or add a panel to start.</p>';
+    container.innerHTML = '<p class="muted">Start by adding a panel on the left.</p>';
     return;
   }
-  container.innerHTML = '';
-  const heading = document.createElement('h2');
-  heading.textContent = `Editing · ${panel.id}`;
+
+  const heading = document.createElement('div');
+  heading.className = 'editor-header';
+  heading.innerHTML = `<div><p class="eyebrow">Panel</p><h2>${panel.id}</h2></div>`;
   container.appendChild(heading);
 
   const form = document.createElement('form');
   form.addEventListener('submit', (event) => event.preventDefault());
 
-  form.appendChild(createTextField('Panel ID', panel.id, (value) => {
+  const idRow = document.createElement('div');
+  idRow.className = 'field-row';
+  idRow.appendChild(createTextField('Panel ID', panel.id, (value) => {
     panel.id = value.trim() || panel.id;
     state.selectedId = panel.id;
     renderPanelList();
+    persistState();
+    renderPreview();
   }));
-
-  form.appendChild(createSelectField('Panel type', panel.type || 'story', ['story', 'question', 'final'], (value) => {
+  idRow.appendChild(createSelectField('Panel type', panel.type || 'story', ['story', 'question', 'final'], (value) => {
     panel.type = value;
     if (value === 'question') {
       panel.autoplay = false;
@@ -128,39 +144,52 @@ function renderPanelEditor() {
     if (value === 'final') {
       panel.autoplay = false;
     }
+    persistState();
     renderPanelEditor();
+    renderPreview();
   }));
+  form.appendChild(idRow);
 
-  form.appendChild(createTextField('Next panel ID', panel.next || '', (value) => {
-    panel.next = value.trim();
-  }, { placeholder: 'Leave blank to follow list order' }));
+  form.appendChild(createNextSelect('Next panel', panel.next || '', (value) => {
+    panel.next = value;
+    persistState();
+  }, { placeholder: 'Follow list order' }));
 
-  form.appendChild(createTextField('Text color', panel.textColor || '', (value) => {
+  const metaRow = document.createElement('div');
+  metaRow.className = 'field-row';
+  metaRow.appendChild(createColorField('Text color', panel.textColor || '', (value) => {
     panel.textColor = value;
-  }, { placeholder: '#050505 or css color' }));
-
-  form.appendChild(createTextField('Timer override (seconds)', panel.timerSeconds || '', (value) => {
-    const parsed = Number(value);
-    panel.timerSeconds = Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
-  }, { type: 'number', min: '1', step: '1' }));
+    persistState();
+    renderPreview();
+  }));
+  metaRow.appendChild(createTimerField(panel));
+  form.appendChild(metaRow);
 
   form.appendChild(createCheckboxField('Autoplay panel', panel.autoplay !== false, (checked) => {
     panel.autoplay = checked;
+    persistState();
   }));
 
-  form.appendChild(createTextField('Background color', panel.background?.color || '', (value) => {
+  const bgRow = document.createElement('div');
+  bgRow.className = 'field-row';
+  bgRow.appendChild(createColorField('Background color', panel.background?.color || '', (value) => {
     panel.background = panel.background || {};
     panel.background.color = value;
+    persistState();
+    renderPreview();
   }));
-
-  form.appendChild(createFileField('Background image', panel.background?.image, (dataUrl, fileName) => {
+  bgRow.appendChild(createFileField('Background image', panel.background?.image, (dataUrl, fileName) => {
     panel.background = panel.background || {};
     panel.background.image = dataUrl;
     panel.background.imageName = fileName;
+    persistState();
+    renderPreview();
   }));
+  form.appendChild(bgRow);
 
   form.appendChild(createTextField('Background credit', panel.credit || '', (value) => {
     panel.credit = value;
+    persistState();
   }));
 
   form.appendChild(renderBlocksSection(panel));
@@ -173,6 +202,8 @@ function renderPanelEditor() {
     form.appendChild(renderFinalSection(panel));
   }
 
+  form.appendChild(renderAnalyticsSection());
+
   const removeButton = document.createElement('button');
   removeButton.type = 'button';
   removeButton.textContent = 'Delete this panel';
@@ -183,6 +214,8 @@ function renderPanelEditor() {
     state.selectedId = state.panels[0]?.id || null;
     renderPanelList();
     renderPanelEditor();
+    persistState();
+    renderPreview();
   });
   form.appendChild(removeButton);
 
@@ -225,9 +258,30 @@ function createSelectField(label, value, options, onChange) {
   return wrapper;
 }
 
-function createCheckboxField(label, checked, onChange) {
+function createNextSelect(label, value, onChange, options = {}) {
   const wrapper = document.createElement('div');
   wrapper.className = 'field-group';
+  const labelEl = document.createElement('label');
+  labelEl.textContent = label;
+  const select = document.createElement('select');
+  const addOption = (val, text) => {
+    const opt = document.createElement('option');
+    opt.value = val;
+    opt.textContent = text;
+    if (val === value) opt.selected = true;
+    select.appendChild(opt);
+  };
+  addOption('', options.placeholder || 'Follow list order');
+  state.panels.forEach((panel) => addOption(panel.id, panel.id));
+  select.addEventListener('change', (event) => onChange(event.target.value));
+  wrapper.appendChild(labelEl);
+  wrapper.appendChild(select);
+  return wrapper;
+}
+
+function createCheckboxField(label, checked, onChange) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'field-group checkbox';
   const labelEl = document.createElement('label');
   labelEl.textContent = label;
   const input = document.createElement('input');
@@ -236,6 +290,63 @@ function createCheckboxField(label, checked, onChange) {
   input.addEventListener('change', (event) => onChange(event.target.checked));
   wrapper.appendChild(labelEl);
   wrapper.appendChild(input);
+  return wrapper;
+}
+
+function createColorField(label, value, onChange) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'field-group compact';
+  const labelEl = document.createElement('label');
+  labelEl.textContent = label;
+  const row = document.createElement('div');
+  row.className = 'inline-inputs';
+  const picker = document.createElement('input');
+  picker.type = 'color';
+  picker.value = value || '#ffffff';
+  picker.addEventListener('input', (event) => onChange(event.target.value));
+  const text = document.createElement('input');
+  text.type = 'text';
+  text.value = value || '';
+  text.placeholder = '#050505 or CSS color';
+  text.addEventListener('input', (event) => onChange(event.target.value));
+  row.appendChild(picker);
+  row.appendChild(text);
+  wrapper.appendChild(labelEl);
+  wrapper.appendChild(row);
+  return wrapper;
+}
+
+function createTimerField(panel) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'field-group compact';
+  const label = document.createElement('label');
+  label.textContent = 'Timer override (seconds)';
+  const row = document.createElement('div');
+  row.className = 'inline-inputs';
+  const slider = document.createElement('input');
+  slider.type = 'range';
+  slider.min = '0';
+  slider.max = '60';
+  slider.step = '1';
+  slider.value = panel.timerSeconds || 0;
+  const number = document.createElement('input');
+  number.type = 'number';
+  number.min = '0';
+  number.step = '1';
+  number.value = panel.timerSeconds || '';
+  const sync = (val) => {
+    const parsed = Number(val);
+    panel.timerSeconds = Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+    slider.value = panel.timerSeconds || 0;
+    number.value = panel.timerSeconds || '';
+    persistState();
+  };
+  slider.addEventListener('input', (event) => sync(event.target.value));
+  number.addEventListener('input', (event) => sync(event.target.value));
+  row.appendChild(slider);
+  row.appendChild(number);
+  wrapper.appendChild(label);
+  wrapper.appendChild(row);
   return wrapper;
 }
 
@@ -293,6 +404,8 @@ function renderBlocksSection(panel) {
     btn.addEventListener('click', () => {
       panel.blocks.push(createBlockTemplate(type));
       renderPanelEditor();
+      persistState();
+      renderPreview();
     });
     buttonRow.appendChild(btn);
   });
@@ -315,7 +428,7 @@ function renderBlockEditor(panel, block, index) {
   wrapper.open = true;
   wrapper.className = 'block-editor';
   const summary = document.createElement('summary');
-  summary.textContent = `Block ${index + 1} · ${block.type}`;
+  summary.textContent = `Block ${index + 1} - ${block.type}`;
   wrapper.appendChild(summary);
 
   const remove = document.createElement('button');
@@ -325,37 +438,55 @@ function renderBlockEditor(panel, block, index) {
   remove.addEventListener('click', () => {
     panel.blocks.splice(index, 1);
     renderPanelEditor();
+    persistState();
+    renderPreview();
   });
 
   if (block.type === 'text') {
-    wrapper.appendChild(createSelectField('Size', block.size || 'medium', ['big', 'medium', 'small'], (value) => {
+    wrapper.appendChild(createButtonChoices('Size', block.size || 'medium', ['big', 'medium', 'small'], (value) => {
       block.size = value;
+      persistState();
+      renderPreview();
     }));
-    wrapper.appendChild(createSelectField('Font', block.font || 'sans', ['sans', 'serif', 'mono'], (value) => {
+    wrapper.appendChild(createButtonChoices('Font', block.font || 'sans', ['sans', 'serif', 'mono'], (value) => {
       block.font = value === 'sans' ? undefined : value;
+      persistState();
+      renderPreview();
     }));
-    wrapper.appendChild(createSelectField('Align', block.align || 'left', ['left', 'center', 'right'], (value) => {
+    wrapper.appendChild(createButtonChoices('Align', block.align || 'left', ['left', 'center', 'right'], (value) => {
       block.align = value;
+      persistState();
+      renderPreview();
     }));
-    wrapper.appendChild(createTextField('Color', block.color || '', (value) => {
+    wrapper.appendChild(createColorField('Color', block.color || '', (value) => {
       block.color = value;
+      persistState();
+      renderPreview();
     }));
     wrapper.appendChild(createTextField('Content', block.text || '', (value) => {
       block.text = value;
+      persistState();
+      renderPreview();
     }, { multiline: true }));
   } else {
     wrapper.appendChild(createTextField('Image/chart URL', block.src || '', (value) => {
       block.src = value;
+      persistState();
+      renderPreview();
     }));
     wrapper.appendChild(createFileField('Upload asset', block.src, async (dataUrl, fileName) => {
       block.src = dataUrl;
       block.assetName = fileName;
+      persistState();
+      renderPreview();
     }));
     wrapper.appendChild(createTextField('Alt text', block.alt || '', (value) => {
       block.alt = value;
+      persistState();
     }));
     wrapper.appendChild(createTextField('Credit line', block.credit || '', (value) => {
       block.credit = value;
+      persistState();
     }));
   }
   wrapper.appendChild(remove);
@@ -373,6 +504,8 @@ function renderQuestionSection(panel) {
 
   section.appendChild(createTextField('Prompt', panel.question.prompt || '', (value) => {
     panel.question.prompt = value;
+    persistState();
+    renderPreview();
   }, { multiline: true }));
 
   panel.question.options.forEach((option, index) => {
@@ -383,9 +516,12 @@ function renderQuestionSection(panel) {
     wrapper.appendChild(title);
     wrapper.appendChild(createTextField('Label', option.label || '', (value) => {
       option.label = value;
+      persistState();
+      renderPreview();
     }));
-    wrapper.appendChild(createTextField('Next panel ID', option.next || '', (value) => {
+    wrapper.appendChild(createNextSelect('Next panel ID', option.next || '', (value) => {
       option.next = value;
+      persistState();
     }));
     const remove = document.createElement('button');
     remove.type = 'button';
@@ -395,6 +531,8 @@ function renderQuestionSection(panel) {
       if (panel.question.options.length <= 2) return;
       panel.question.options.splice(index, 1);
       renderPanelEditor();
+      persistState();
+      renderPreview();
     });
     wrapper.appendChild(remove);
     section.appendChild(wrapper);
@@ -408,6 +546,7 @@ function renderQuestionSection(panel) {
     if (panel.question.options.length >= 4) return;
     panel.question.options.push({ label: 'New option', next: '' });
     renderPanelEditor();
+    persistState();
   });
   section.appendChild(addOption);
   return section;
@@ -422,21 +561,49 @@ function renderFinalSection(panel) {
 
   section.appendChild(createTextField('Button label', panel.buttonLabel || '', (value) => {
     panel.buttonLabel = value;
+    persistState();
+    renderPreview();
   }));
   section.appendChild(createTextField('Form note', panel.formNote || '', (value) => {
     panel.formNote = value;
+    persistState();
   }, { multiline: true }));
   section.appendChild(createTextField('Thanks message', panel.formMessage || '', (value) => {
     panel.formMessage = value;
+    persistState();
   }, { multiline: true }));
 
   section.appendChild(createTextField('Logo URL', panel.logo || '', (value) => {
     panel.logo = value;
+    persistState();
+    renderPreview();
   }));
   section.appendChild(createFileField('Upload logo', panel.logo, (dataUrl, fileName) => {
     panel.logo = dataUrl;
     panel.logoName = fileName;
+    persistState();
+    renderPreview();
   }));
+  return section;
+}
+
+function renderAnalyticsSection() {
+  const section = document.createElement('div');
+  section.className = 'field-group';
+  const label = document.createElement('label');
+  label.textContent = 'Analytics';
+  section.appendChild(label);
+  const row = document.createElement('div');
+  row.className = 'field-row';
+  row.appendChild(createSelectField('Provider', state.analytics.provider || 'none', ['none', 'google-analytics', 'piano'], (value) => {
+    state.analytics.provider = value;
+    persistState();
+  }));
+  row.appendChild(createTextField('Tracking ID', state.analytics.id || '', (value) => {
+    state.analytics.id = value;
+    persistState();
+  }, { placeholder: 'GA Measurement ID or Piano site ID' }));
+  section.appendChild(row);
   return section;
 }
 
@@ -451,6 +618,10 @@ function bindExportActions() {
   document.getElementById('export-btn').addEventListener('click', async () => {
     try {
       logExport('Preparing export...');
+      if (!state.panels.length) {
+        logExport('No panels to export.');
+        return;
+      }
       if (state.exportMode === 'inline') {
         const prepared = await sanitizePanels(state.panels, 'inline');
         const html = buildHtmlFromPanels(prepared.panels, 'inline');
@@ -466,6 +637,31 @@ function bindExportActions() {
       logExport('Export failed: ' + error.message);
     }
   });
+
+  document.getElementById('save-state-btn').addEventListener('click', () => {
+    const payload = JSON.stringify(buildPersistPayload(), null, 2);
+    const zip = new SimpleZip();
+    zip.addTextFile('panels.json', payload);
+    downloadBlob(zip.generate(), 'campaign-panels-state.zip');
+    logExport('Saved editor state to ZIP.');
+  });
+
+  const loadInput = document.getElementById('load-state-input');
+  document.getElementById('load-state-btn').addEventListener('click', () => loadInput.click());
+  loadInput.addEventListener('change', async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const buffer = await file.arrayBuffer();
+    if (file.name.endsWith('.zip')) {
+      const loaded = await readZipState(buffer);
+      applyLoadedState(loaded);
+    } else {
+      const text = new TextDecoder().decode(buffer);
+      applyLoadedState(JSON.parse(text));
+    }
+    event.target.value = '';
+    logExport('Loaded state from file.');
+  });
 }
 
 function logExport(message) {
@@ -475,6 +671,37 @@ function logExport(message) {
 
 function buildHtmlFromPanels(sanitizedPanels, mode) {
   const panelsJSON = JSON.stringify(sanitizedPanels, null, 2);
+  const analyticsJSON = JSON.stringify(state.analytics || { provider: 'none', id: '' });
+  const analyticsScript = `
+  <script>
+    (function(c){
+      const cfg = c || { provider: 'none', id: '' };
+      window.__campaignAnalytics = {
+        send: function(type, payload){
+          if (cfg.provider === 'google-analytics' && cfg.id) {
+            window.dataLayer = window.dataLayer || [];
+            window.dataLayer.push({ event: type, ...payload });
+            if (window.gtag) gtag('event', type, payload);
+          }
+          if (cfg.provider === 'piano' && window.tp) {
+            tp.push(['track', { event: type, data: payload }]);
+          }
+        },
+        config: cfg
+      };
+    })(window.campaignAnalytics || {});
+  </script>`;
+  const gaLoader = `
+  ${state.analytics.provider === 'google-analytics' && state.analytics.id ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${state.analytics.id}"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', '${state.analytics.id}');
+  </script>` : ''}`;
+  const pianoLoader = `${state.analytics.provider === 'piano' && state.analytics.id ? `<script>
+    (function(){window.tp=window.tp||[];var s=document.createElement('script');s.src='https://cdn.tinypass.com/api/tinypass.min.js';s.async=true;var e=document.getElementsByTagName('script')[0];e.parentNode.insertBefore(s,e);})();
+  </script>` : ''}`;
   if (mode === 'inline') {
     return `<!DOCTYPE html>
 <html lang="en">
@@ -496,6 +723,10 @@ function buildHtmlFromPanels(sanitizedPanels, mode) {
   </div>
 </main>
 <script>window.campaignPanels = ${panelsJSON};</script>
+<script>window.campaignAnalytics = ${analyticsJSON};</script>
+${gaLoader}
+${pianoLoader}
+${analyticsScript}
 <script>${state.baseAssets.player}</script>
 </body>
 </html>`;
@@ -520,6 +751,10 @@ function buildHtmlFromPanels(sanitizedPanels, mode) {
   </div>
 </main>
 <script>window.campaignPanels = ${panelsJSON};</script>
+<script>window.campaignAnalytics = ${analyticsJSON};</script>
+${gaLoader}
+${pianoLoader}
+${analyticsScript}
 <script src="assets/js/app.js"></script>
 </body>
 </html>`;
@@ -772,7 +1007,6 @@ class SimpleZip {
     return new Blob([merged], { type: 'application/zip' });
   }
 }
-
 function crc32(bytes) {
   const table = crc32.table || (crc32.table = buildCrcTable());
   let crc = -1;
@@ -800,4 +1034,185 @@ function toDosTime(date) {
 
 function toDosDate(date) {
   return ((date.getFullYear() - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
+}
+
+function buildPersistPayload() {
+  return { panels: state.panels, selectedId: state.selectedId, analytics: state.analytics };
+}
+
+function persistState() {
+  const payload = buildPersistPayload();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  document.cookie = `${COOKIE_KEY}=${encodeURIComponent(btoa(JSON.stringify(payload)))};path=/;max-age=31536000`;
+}
+
+function hydrateFromStorage() {
+  let payload = null;
+  const fromLocal = localStorage.getItem(STORAGE_KEY);
+  if (fromLocal) {
+    try { payload = JSON.parse(fromLocal); } catch (err) { payload = null; }
+  }
+  if (!payload) {
+    const match = document.cookie.split('; ').find((row) => row.startsWith(`${COOKIE_KEY}=`));
+    if (match) {
+      try {
+        const base = decodeURIComponent(match.split('=')[1]);
+        payload = JSON.parse(atob(base));
+      } catch (err) {
+        payload = null;
+      }
+    }
+  }
+  if (payload?.panels?.length) {
+    state.panels = payload.panels;
+    state.selectedId = payload.selectedId || payload.panels[0]?.id || null;
+    state.analytics = payload.analytics || state.analytics;
+  } else {
+    state.panels = [];
+    state.selectedId = null;
+  }
+}
+
+function applyLoadedState(payload) {
+  if (!payload || !Array.isArray(payload.panels)) return;
+  state.panels = payload.panels;
+  state.selectedId = payload.selectedId || payload.panels[0]?.id || null;
+  state.analytics = payload.analytics || state.analytics;
+  persistState();
+  renderPanelList();
+  renderPanelEditor();
+  renderPreview();
+}
+
+async function readZipState(buffer) {
+  const view = new DataView(buffer);
+  let ptr = 0;
+  const files = {};
+  while (ptr + 30 < buffer.byteLength && view.getUint32(ptr, true) === 0x04034b50) {
+    const nameLen = view.getUint16(ptr + 26, true);
+    const extraLen = view.getUint16(ptr + 28, true);
+    const compSize = view.getUint32(ptr + 18, true);
+    const name = new TextDecoder().decode(new Uint8Array(buffer, ptr + 30, nameLen));
+    const start = ptr + 30 + nameLen + extraLen;
+    const fileBytes = new Uint8Array(buffer, start, compSize);
+    files[name] = fileBytes;
+    ptr = start + compSize;
+  }
+  if (!files['panels.json']) throw new Error('panels.json missing in zip');
+  const text = new TextDecoder().decode(files['panels.json']);
+  return JSON.parse(text);
+}
+
+function bindPreviewActions() {
+  const toggle = document.getElementById('toggle-preview');
+  const refresh = document.getElementById('refresh-preview');
+  toggle.addEventListener('click', () => {
+    state.previewEnabled = !state.previewEnabled;
+    document.getElementById('preview-pane').classList.toggle('hidden', !state.previewEnabled);
+    toggle.textContent = state.previewEnabled ? 'Hide' : 'Show';
+  });
+  refresh.addEventListener('click', () => renderPreview());
+}
+
+function renderPreview() {
+  const pane = document.getElementById('preview-pane');
+  if (!pane) return;
+  const body = document.getElementById('preview-body');
+  if (!state.previewEnabled) {
+    body.innerHTML = '<p class="muted">Preview hidden.</p>';
+    return;
+  }
+  body.innerHTML = '';
+  if (!state.panels.length) {
+    body.innerHTML = '<p class="muted">Panels will appear here.</p>';
+    return;
+  }
+  state.panels.forEach((panel) => {
+    const card = document.createElement('div');
+    card.className = 'preview-card';
+    card.style.background = panel.background?.color || '#111';
+    card.style.color = panel.textColor || '#fff';
+    const head = document.createElement('div');
+    head.className = 'preview-card__head';
+    head.textContent = `${panel.id} - ${panel.type || 'story'}`;
+    card.appendChild(head);
+    const content = document.createElement('div');
+    content.className = 'preview-card__body';
+    (panel.blocks || []).forEach((block, idx) => {
+      if (block.type === 'text') {
+        const text = document.createElement('div');
+        text.className = `preview-text ${block.size || 'medium'}`;
+        text.textContent = block.text;
+        text.contentEditable = true;
+        text.addEventListener('blur', (event) => {
+          block.text = event.target.textContent;
+          persistState();
+        });
+        content.appendChild(text);
+      } else if (block.src) {
+        const img = document.createElement('img');
+        img.src = block.src;
+        img.alt = block.alt || `block-${idx}`;
+        img.className = 'preview-media';
+        content.appendChild(img);
+      }
+    });
+    if (panel.question?.prompt) {
+      const q = document.createElement('div');
+      q.className = 'preview-question';
+      q.textContent = panel.question.prompt;
+      q.contentEditable = true;
+      q.addEventListener('blur', (event) => {
+        panel.question.prompt = event.target.textContent;
+        persistState();
+      });
+      content.appendChild(q);
+      const choices = document.createElement('div');
+      choices.className = 'preview-choices';
+      panel.question.options.forEach((option) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = option.label || 'Choice';
+        btn.addEventListener('click', () => {
+          state.selectedId = option.next || state.selectedId;
+          renderPanelList();
+          renderPanelEditor();
+        });
+        choices.appendChild(btn);
+      });
+      content.appendChild(choices);
+    }
+    if (panel.type === 'final') {
+      const foot = document.createElement('div');
+      foot.className = 'preview-final';
+      foot.textContent = panel.buttonLabel || 'CTA';
+      content.appendChild(foot);
+    }
+    card.appendChild(content);
+    body.appendChild(card);
+  });
+}
+
+function createButtonChoices(label, value, options, onChange) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'field-group';
+  const labelEl = document.createElement('label');
+  labelEl.textContent = label;
+  const row = document.createElement('div');
+  row.className = 'button-row tight';
+  options.forEach((option) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pill';
+    btn.textContent = option;
+    btn.classList.toggle('active', option === value);
+    btn.addEventListener('click', () => {
+      onChange(option);
+      row.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
+    });
+    row.appendChild(btn);
+  });
+  wrapper.appendChild(labelEl);
+  wrapper.appendChild(row);
+  return wrapper;
 }

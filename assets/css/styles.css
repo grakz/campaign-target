@@ -1,7 +1,7 @@
 :root {
-  --font-sans: 'Inter', 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif;
-  --font-serif: 'Spectral', 'Times New Roman', serif;
-  --font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
+  --font-sans: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --font-serif: 'Georgia', 'Times New Roman', serif;
+  --font-mono: 'SFMono-Regular', Consolas, 'Lucida Console', monospace;
   --panel-max-width: 980px;
   --timer-height: 6px;
 }
@@ -329,6 +329,25 @@ a {
   color: #f5f5f5;
 }
 
+.editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+
+.muted {
+  opacity: 0.65;
+}
+
 .editor-sidebar {
   padding: 1.5rem;
   border-right: 1px solid rgba(255, 255, 255, 0.08);
@@ -365,10 +384,74 @@ a {
   overflow-y: auto;
 }
 
+.editor-workspace {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.preview-pane {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.preview-pane.hidden {
+  display: none;
+}
+
+.preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.preview-card {
+  border-radius: 14px;
+  padding: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 0.75rem;
+}
+
+.preview-card__head {
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.7;
+  margin-bottom: 0.35rem;
+}
+
+.preview-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.preview-text.big { font-size: 1.5rem; font-weight: 700; }
+.preview-text.medium { font-size: 1.1rem; }
+.preview-text.small { font-size: 0.95rem; }
+.preview-question { font-weight: 600; margin-top: 0.5rem; }
+.preview-choices { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.preview-choices button { padding: 0.35rem 0.65rem; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.2); color: inherit; cursor: pointer; }
+.preview-media { width: 100%; border-radius: 10px; }
+.preview-final { text-align: center; padding: 0.35rem 0.75rem; border-radius: 12px; border: 1px dashed rgba(255,255,255,0.35); }
+
 .editor-main form {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.75rem;
 }
 
 .field-group {
@@ -393,6 +476,27 @@ a {
   color: inherit;
 }
 
+.field-group.compact .inline-inputs {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.inline-inputs input[type="color"] {
+  height: 40px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: transparent;
+}
+
+.field-group.checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .button-row {
   display: flex;
   flex-wrap: wrap;
@@ -404,12 +508,22 @@ button,
   font-family: inherit;
 }
 
+.button-row.tight {
+  gap: 0.35rem;
+}
+
 .pill {
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.2);
   padding: 0.35rem 0.9rem;
   font-size: 0.85rem;
   cursor: pointer;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.pill.active {
+  border-color: #54ffb0;
+  background: rgba(84, 255, 176, 0.18);
 }
 
 .primary-btn {
@@ -433,19 +547,27 @@ button,
   gap: 1rem;
 }
 
+.export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
 .toggle {
   display: inline-flex;
   align-items: center;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.2);
   overflow: hidden;
+  width: auto;
 }
 
 .toggle button {
   border: none;
   background: transparent;
   color: #ccc;
-  padding: 0.5rem 1rem;
+  padding: 0.35rem 0.9rem;
   cursor: pointer;
 }
 
@@ -465,6 +587,16 @@ button,
   color: #88ffc6;
 }
 
+.block-editor summary {
+  cursor: pointer;
+}
+.block-editor {
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  padding: 0.5rem 0.75rem;
+  background: rgba(255, 255, 255, 0.02);
+}
+
 @media (max-width: 960px) {
   .editor-app {
     grid-template-columns: 1fr;
@@ -477,5 +609,9 @@ button,
 
   .panel-shell {
     border-radius: 0;
+  }
+
+  .editor-workspace {
+    grid-template-columns: 1fr;
   }
 }

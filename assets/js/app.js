@@ -10,6 +10,7 @@ class CampaignPlayer {
     this.stage = root.querySelector('.panel-stage');
     this.navPrev = root.querySelector('[data-nav="prev"]');
     this.navNext = root.querySelector('[data-nav="next"]');
+    this.analytics = window.__campaignAnalytics;
     this.bindNav();
     if (!this.currentPanelId) {
       throw new Error('No panels found.');
@@ -46,6 +47,7 @@ class CampaignPlayer {
     if (!panel) return;
     this.currentPanelId = panelId;
     this.history.push(panelId);
+    this.track('panel_view', { panelId, type: panel.type });
 
     this.stopTimer();
     this.updateNav();
@@ -181,6 +183,7 @@ class CampaignPlayer {
         button.className = 'choice-button';
         button.textContent = option.label;
         button.addEventListener('click', () => {
+          this.track('choice', { panelId: panel.id, choice: option.label, next: option.next });
           if (option.next) this.showPanel(option.next, { direction: 1 });
         });
         choices.appendChild(button);
@@ -202,6 +205,7 @@ class CampaignPlayer {
       `;
       form.addEventListener('submit', (event) => {
         event.preventDefault();
+        this.track('form_submit', { panelId: panel.id });
         alert(panel.formMessage || 'Thanks! We will be in touch soon.');
       });
       const note = document.createElement('p');
@@ -309,6 +313,16 @@ class CampaignPlayer {
   setTimerVisible(visible) {
     const timerEl = this.root.querySelector('.panel-timer');
     if (timerEl) timerEl.style.opacity = visible ? '1' : '0';
+  }
+
+  track(eventName, payload = {}) {
+    try {
+      if (this.analytics?.send) {
+        this.analytics.send(eventName, payload);
+      }
+    } catch (error) {
+      console.warn('Analytics send failed', error);
+    }
   }
 
   updateNav() {
